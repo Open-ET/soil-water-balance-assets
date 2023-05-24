@@ -1,2 +1,1 @@
-# soil-water-balance-assets
-Soil Water Balance Assets
+# OpenET Soil Water Balance Asset Export Functions/Tools
