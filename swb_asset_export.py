@@ -108,7 +108,7 @@ def main(start_dt, end_dt, spinup_days=24, overwrite_flag=False, reverse_flag=Fa
     asset_dt_fmt = '%Y%m%d'
 
 
-    #### DEADBEEF - Code to testvarious output projections
+    #### DEADBEEF - Code to test various output projections
     # if crs == 'albers':
     #     # Default soils data projection
     #     # image_info = ee.Image('projects/eeflux/soils/gsmsoil_mu_a_fc_10cm_albers_100')\
