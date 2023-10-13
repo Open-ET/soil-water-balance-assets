@@ -1,24 +1,24 @@
 import ee
 
-# TODO: Switch if swb module is ever loaded into openet.core
+# import openet.core.utils as utils
 # from . import utils
-import openet.core.utils as utils
 
 
-def daily_ke(et_reference,
-             precipitation,
-             field_capacity='projects/eeflux/soils/gsmsoil_mu_a_fc_10cm_albers_100',
-             wilting_point='projects/eeflux/soils/gsmsoil_mu_a_wp_10cm_albers_100',
-             ke_max=1.2,
-             resample_method=None,
-             et_reference_band=None,
-             precipitation_band=None,
-             # crs=None,
-             # transform=None,
-             # field_capacity_band=None,
-             # wilting_point_band=None,
-             # **kwargs
-             ):
+def daily_ke(
+        et_reference,
+        precipitation,
+        field_capacity='projects/eeflux/soils/gsmsoil_mu_a_fc_10cm_albers_100',
+        wilting_point='projects/eeflux/soils/gsmsoil_mu_a_wp_10cm_albers_100',
+        ke_max=1.2,
+        resample_method=None,
+        et_reference_band=None,
+        precipitation_band=None,
+        # crs=None,
+        # transform=None,
+        # field_capacity_band=None,
+        # wilting_point_band=None,
+        # **kwargs
+        ):
     """Compute daily Ke values by simulating evaporable zone water balance
 
     Parameters
@@ -55,7 +55,8 @@ def daily_ke(et_reference,
     # TODO: Restructure as class and move all of this input checking into class init
 
     # Parse the Field Capacity input
-    if utils.is_number(field_capacity):
+    # if utils.is_number(field_capacity):
+    if is_number(field_capacity):
         # Interpret numbers as constant images
         field_capacity = ee.Image.constant(field_capacity).rename(['fc'])
     elif (type(field_capacity) is str and
@@ -83,7 +84,8 @@ def daily_ke(et_reference,
     #     field_capacity = field_capacity
 
     # Parse the wilting point input
-    if utils.is_number(wilting_point):
+    # if utils.is_number(wilting_point):
+    if is_number(wilting_point):
         # Interpret numbers as constant images
         wilting_point = ee.Image.constant(wilting_point).rename(['wp'])
     # TODO: Add additional check for .startswith('users/')
@@ -362,8 +364,7 @@ def daily_ke(et_reference,
         new_day_img = ee.Image(
             curr_img.addBands(
                 ee.Image([
-                    de, de_rew, c_eff,
-                    ke, kr, ft, de_prev, ete, ppt_curr.rename('precip')
+                    de, de_rew, c_eff, ke, kr, ft, de_prev, ete, ppt_curr.rename('precip')
                 ]),
                 overwrite=True
             )
@@ -379,3 +380,11 @@ def daily_ke(et_reference,
     daily_coll = ee.ImageCollection.fromImages(daily_coll)
 
     return daily_coll
+
+
+def is_number(x):
+    try:
+        float(x)
+        return True
+    except (NameError, TypeError) as error:
+        return False
