@@ -51,11 +51,20 @@ else:
     logging.getLogger('requests').setLevel(logging.INFO)
     logging.getLogger('urllib3').setLevel(logging.INFO)
 
+if 'FUNCTION_REGION' in os.environ:
+    # Assume code is deployed to a cloud function
+    logging.debug(f'\nInitializing GEE using application default credentials')
+    import google.auth
+    credentials, project_id = google.auth.default(
+        default_scopes=['https://www.googleapis.com/auth/earthengine']
+    )
+    ee.Initialize(credentials)
+else:
+    ee.Initialize()
+
 
 def gridmet_daily_soil_ke_asset_export(
         tgt_dt,
-        # start_dt,
-        # end_dt,
         spinup_days=24,
         overwrite_flag=False,
         reverse_flag=False
@@ -65,8 +74,6 @@ def gridmet_daily_soil_ke_asset_export(
     Parameters
     ----------
     tgt_dt : datetime
-    start_dt : datetime
-    end_dt : datetime
     spinup_days : int, optional
     overwrite_flag : bool, optional
         If True, overwrite existing assets (the default is False).
@@ -77,10 +84,8 @@ def gridmet_daily_soil_ke_asset_export(
     -------
 
     """
-    logging.info(f'GRIDMET Daily Soil Water Balance Ke - '
-                 f'{tgt_dt.strftime("%Y-%m-%d")}')
-    # response = f'GRIDMET Daily Soil Water Balance Ke - ' \
-    #            f'{tgt_dt.strftime("%Y-%m-%d")}'
+    logging.info(f'GRIDMET Daily Soil Water Balance Ke - {tgt_dt.strftime("%Y-%m-%d")}')
+    # response = f'GRIDMET Daily Soil Water Balance Ke - {tgt_dt.strftime("%Y-%m-%d")}'
 
     asset_dt_fmt = '%Y%m%d'
     # export_id = '{}_{}'.format(
@@ -150,13 +155,17 @@ def gridmet_daily_soil_ke_asset_export(
     logging.debug(f'  Start: {ke_start_dt.strftime("%Y-%m-%d")}')
     logging.debug(f'  End:   {ke_end_dt.strftime("%Y-%m-%d")} (exclusive)')
 
-    eto_coll = ee.ImageCollection(ETO_SOURCE_COLL_ID)\
-        .filterDate(ke_start_dt.strftime("%Y-%m-%d"), ke_end_dt.strftime("%Y-%m-%d"))\
+    eto_coll = (
+        ee.ImageCollection(ETO_SOURCE_COLL_ID)
+        .filterDate(ke_start_dt.strftime('%Y-%m-%d'), ke_end_dt.strftime('%Y-%m-%d'))
         .select([ETO_SOURCE_BAND_NAME], ['et_reference'])
+    )
 
-    ppt_coll = ee.ImageCollection(PPT_SOURCE_COLL_ID)\
-        .filterDate(ke_start_dt.strftime("%Y-%m-%d"), ppt_end_dt.strftime("%Y-%m-%d"))\
+    ppt_coll = (
+        ee.ImageCollection(PPT_SOURCE_COLL_ID)
+        .filterDate(ke_start_dt.strftime('%Y-%m-%d'), ppt_end_dt.strftime('%Y-%m-%d'))
         .select([PPT_SOURCE_BAND_NAME], ['precipitation'])
+    )
 
     # Build the daily Ke image collection
     ke_coll = daily_ke(
@@ -657,6 +666,66 @@ def get_info(ee_obj, max_retries=4):
     return output
 
 
+# CGM - This is a modified copy of openet.utils.delay_task()
+#   It was changed to take and return the number of ready tasks
+#   This change may eventually be pushed to openet.utils.delay_task()
+def delay_task(ready_task_count, delay_time=0, max_ready=3000):
+    """Delay script execution based on number of READY tasks
+
+    Parameters
+    ----------
+    ready_task_count : int
+    delay_time : float, int
+        Delay time in seconds between starting export tasks or checking the
+        number of queued tasks if "max_ready" is > 0.  The default is 0.
+        The delay time will be set to a minimum of 10 seconds if max_ready > 0.
+    max_ready : int, optional
+        Maximum number of queued "READY" tasks.
+
+    Returns
+    -------
+    ready_task_count
+
+    """
+    # Force delay time to be a positive value
+    # (since parameter used to support negative values)
+    if delay_time < 0:
+        delay_time = abs(delay_time)
+
+    if (max_ready <= 0 or max_ready >= 3000) and delay_time > 0:
+        # Assume max_ready was not set and just wait the delay time
+        logging.debug(f'  Pausing {delay_time} seconds')
+        time.sleep(delay_time)
+        ready_task_count = 0
+    elif ready_task_count < max_ready:
+        # Skip waiting if the number of ready tasks is below the max
+        logging.debug(f'  Ready tasks: {ready_task_count}')
+    else:
+        # Don't continue to the next export until the number of READY tasks
+        # is greater than or equal to "max_ready"
+
+        # Force delay_time to be at least 10 seconds if max_ready is set
+        #   to avoid excessive EE calls
+        delay_time = max(delay_time, 10)
+
+        # Make an initial pause before checking tasks lists to allow
+        #   for previous export to start up.
+        logging.debug(f'  Pausing {delay_time} seconds')
+        time.sleep(delay_time)
+
+        while True:
+            ready_task_count = len(get_ee_tasks().keys())
+            logging.debug(f'  Ready tasks: {ready_task_count}')
+            if ready_task_count >= max_ready:
+                logging.debug(f'  Pausing {delay_time} seconds')
+                time.sleep(delay_time)
+            else:
+                logging.debug('  Continuing iteration')
+                break
+
+    return ready_task_count
+
+
 def arg_valid_date(input_date):
     """Check that a date string is ISO format (YYYY-MM-DD)
 
@@ -712,6 +781,12 @@ def arg_parse():
         '--spinup', default=24, type=int,
         help='Number of extra days to include at the beginning for model spinup')
     parser.add_argument(
+        '--delay', default=600, type=float,
+        help='Delay (in seconds) between each export tasks')
+    parser.add_argument(
+        '--ready', default=100, type=int,
+        help='Maximum number of queued READY tasks')
+    parser.add_argument(
         '--key', type=arg_valid_file, metavar='FILE',
         help='Earth Engine service account JSON key file')
     parser.add_argument(
@@ -744,23 +819,27 @@ if __name__ == '__main__':
         logging.info('\nInitializing Earth Engine using user credentials')
         ee.Initialize()
 
-    # ingest_dt_list = gridmet_dates(args.start, args.end, overwrite_flag=args.overwrite)
-    #
-    # for ingest_dt in sorted(ingest_dt_list, reverse=args.reverse):
-    #     # logging.info(f'Date: {ingest_dt.strftime("%Y-%m-%d")}')
-    #     response = gridmet_daily_soil_ke_asset_export(
-    #         ingest_dt, overwrite_flag=args.overwrite
-    #     )
-    #     logging.info(f'  {response}')
+    ready_tasks = len(get_ee_tasks().keys())
 
-    from unittest.mock import Mock
-    data = {
-        # 'overwrite': args.overwrite_flag,
-    }
-    if args.start:
-        data['start'] = args.start.strftime("%Y-%m-%d")
-    if args.end:
-        data['end'] = args.end.strftime("%Y-%m-%d")
-    req = Mock(get_json=Mock(return_value=data), args=data)
-    response = cron_scheduler(req)
-    print(response)
+    ingest_dt_list = gridmet_dates(args.start, args.end, overwrite_flag=args.overwrite)
+
+    for ingest_dt in sorted(ingest_dt_list, reverse=args.reverse):
+        # logging.info(f'Date: {ingest_dt.strftime("%Y-%m-%d")}')
+        response = gridmet_daily_soil_ke_asset_export(
+            ingest_dt, overwrite_flag=args.overwrite
+        )
+        logging.info(f'  {response}')
+
+        ready_tasks += 1
+        ready_tasks = delay_task(ready_tasks, args.delay, args.ready)
+
+    # from unittest.mock import Mock
+    # data = {
+    #     'overwrite': args.overwrite_flag,
+    # }
+    # if args.start and args.end:
+    #     data['start'] = args.start.strftime("%Y-%m-%d")
+    #     data['end'] = args.end.strftime("%Y-%m-%d")
+    # req = Mock(get_json=Mock(return_value=data), args=data)
+    # response = cron_scheduler(req)
+    # print(response)
