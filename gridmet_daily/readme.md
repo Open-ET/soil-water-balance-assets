@@ -17,12 +17,13 @@ gcloud functions deploy gridmet-swb-ke-daily-v1 --project openet --no-gen2 --run
 ```
 
 ### Calling the cloud function
+
 ```
 gcloud functions call gridmet-swb-ke-daily-v1 --project openet
 ```
 
 ```
-gcloud functions call gridmet-swb-ke-daily-v1 --project openet --data
+gcloud functions call gridmet-swb-ke-daily-v1 --project openet --data '{"start":"2020-11-01","end":"2020-11-05"}'
 ```
 
 ### Scheduling the job
