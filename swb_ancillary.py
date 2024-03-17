@@ -3,6 +3,7 @@ import logging
 
 import ee
 
+
 def main(overwrite_flag=False):
 
     logging.info('SWB Ancillary Assets')
@@ -11,22 +12,20 @@ def main(overwrite_flag=False):
     wp_orig_id = 'projects/eeflux/soils/gsmsoil_mu_a_wp_10cm_albers_100'
     # awc_orig_id = 'projects/eeflux/soils/gsmsoil_mu_a_awc_10cm_albers_100'
 
-    # TODO: Move all of these assets into a subfolder
-    fc_100m_id = 'projects/openet/soil/gsmsoil_mu_a_fc_10cm_albers_100'
-    wp_100m_id = 'projects/openet/soil/gsmsoil_mu_a_wp_10cm_albers_100'
-    # awc_100m_id = 'projects/openet/soil/gsmsoil_mu_a_awc_10cm_albers_100'
+    fc_100m_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_fc_10cm_albers_100'
+    wp_100m_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_wp_10cm_albers_100'
+    # awc_100m_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_awc_10cm_albers_100'
 
-    fc_300m_id = 'projects/openet/soil/gsmsoil_mu_a_fc_10cm_albers_300'
-    wp_300m_id = 'projects/openet/soil/gsmsoil_mu_a_wp_10cm_albers_300'
-    # awc_300m_id = 'projects/openet/soil/gsmsoil_mu_a_awc_10cm_albers_300'
+    # fc_300m_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_fc_10cm_albers_300'
+    # wp_300m_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_wp_10cm_albers_300'
+    # awc_300m_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_awc_10cm_albers_300'
 
-    fc_smooth_id = 'projects/openet/soil/gsmsoil_mu_a_fc_10cm_albers_300_smooth'
-    wp_smooth_id = 'projects/openet/soil/gsmsoil_mu_a_wp_10cm_albers_300_smooth'
-    # awc_smooth_id = 'projects/openet/soil/gsmsoil_mu_a_awc_10cm_albers_300_smooth'
+    # fc_smooth_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_fc_10cm_albers_300_smooth'
+    # wp_smooth_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_wp_10cm_albers_300_smooth'
+    # awc_smooth_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_awc_10cm_albers_300_smooth'
 
-
-    dim_300m = [15381, 9562]
-    geo_300m = [300, 0, -2356063.593079361, 0, -300, 1565755.9951210637]
+    # dim_300m = [15381, 9562]
+    # geo_300m = [300, 0, -2356063.593079361, 0, -300, 1565755.9951210637]
     dim_100m = [46143, 28955]
     geo_100m = [100, 0, -2356063.593079361, 0, -100, 1565755.9951210637]
     crs = (
@@ -46,7 +45,6 @@ def main(overwrite_flag=False):
     )
 
     ee.Initialize()
-
 
     # First copy the EEFlux assets to OpenET and set the oceans to nodata
     logging.info('\nCopy 100m and set nodata')
@@ -95,7 +93,6 @@ def main(overwrite_flag=False):
     #         maxPixels=int(1E10),
     #     )
     #     task.start()
-
 
     # # CGM - Then generate the 300m versions
     # logging.info('\n100m to 300m')
@@ -156,8 +153,6 @@ def main(overwrite_flag=False):
     #         maxPixels=int(1E10),
     #     )
     #     task.start()
-    #
-    #
     #
     # logging.info('\nExtra Smoothing')
     # fc_300m = ee.Image(fc_300m_id)
@@ -225,6 +220,7 @@ def arg_parse():
     args = parser.parse_args()
 
     return args
+
 
 if __name__ == '__main__':
     args = arg_parse()

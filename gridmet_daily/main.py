@@ -20,9 +20,11 @@ from swb import daily_ke
 TOOL_VERSION = '0.1.0'
 
 PROJECT_NAME = 'openet'
-ASSET_COLL_ID = f'projects/openet/soil/ke/conus/gridmet/daily/v1'
+ASSET_COLL_ID = f'projects/openet/assets/soil/ke/conus/gridmet/daily/v1'
+ETO_SOURCE_COLL_ID = 'projects/openet/assets/reference_et/conus/gridmet/daily/v1'
+# ASSET_COLL_ID = f'projects/openet/soil/ke/conus/gridmet/daily/v1'
+# ETO_SOURCE_COLL_ID = 'projects/openet/reference_et/conus/gridmet/daily/v1'
 # ASSET_COLL_ID = f'projects/openet/soil/ke/gridmet/daily/v0'
-ETO_SOURCE_COLL_ID = 'projects/openet/reference_et/conus/gridmet/daily/v1'
 # ETO_SOURCE_COLL_ID = 'projects/openet/reference_et/gridmet/daily'
 ETO_SOURCE_BAND_NAME = 'eto'
 PPT_SOURCE_COLL_ID = 'IDAHO_EPSCOR/GRIDMET'
@@ -98,24 +100,24 @@ def gridmet_daily_soil_ke_asset_export(
     meteo_resample = 'bicubic'
     ke_max = 1.2
 
-    # Using the EEFlux soil assets
-    fc_id = 'projects/eeflux/soils/gsmsoil_mu_a_fc_10cm_albers_100'
-    wp_id = 'projects/eeflux/soils/gsmsoil_mu_a_wp_10cm_albers_100'
-    field_capacity = ee.Image(fc_id).rename('fc')
-    wilting_point = ee.Image(wp_id).rename('wp')
-    # Mask out the nodata ocean pixels
-    field_capacity = field_capacity.updateMask(field_capacity.gt(-1))
-    wilting_point = wilting_point.updateMask(wilting_point.gt(-1))
-    # # Setting the mask value to 0 instead of -1
-    # #   will mask out all the inland water pixels and some land pixels
-    # field_capacity = field_capacity.updateMask(field_capacity.gt(0))
-    # wilting_point = wilting_point.updateMask(wilting_point.gt(0))
-
-    # # The OpenET version have the oceans masked
-    # fc_id = 'projects/openet/soil/gsmsoil_mu_a_fc_10cm_albers_100'
-    # wp_id = 'projects/openet/soil/gsmsoil_mu_a_wp_10cm_albers_100'
+    # # Using the EEFlux soil assets
+    # fc_id = 'projects/eeflux/soils/gsmsoil_mu_a_fc_10cm_albers_100'
+    # wp_id = 'projects/eeflux/soils/gsmsoil_mu_a_wp_10cm_albers_100'
     # field_capacity = ee.Image(fc_id).rename('fc')
     # wilting_point = ee.Image(wp_id).rename('wp')
+    # # Mask out the nodata ocean pixels
+    # field_capacity = field_capacity.updateMask(field_capacity.gt(-1))
+    # wilting_point = wilting_point.updateMask(wilting_point.gt(-1))
+    # # # Setting the mask value to 0 instead of -1
+    # # #   will mask out all the inland water pixels and some land pixels
+    # # field_capacity = field_capacity.updateMask(field_capacity.gt(0))
+    # # wilting_point = wilting_point.updateMask(wilting_point.gt(0))
+
+    # The OpenET version have the oceans masked
+    fc_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_fc_10cm_albers_100'
+    wp_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_wp_10cm_albers_100'
+    field_capacity = ee.Image(fc_id).rename('fc')
+    wilting_point = ee.Image(wp_id).rename('wp')
 
     geo_300m = [300, 0, -2356063.593079361, 0, -300, 1565755.9951210637]
     shape_300m = [15381, 9562]
