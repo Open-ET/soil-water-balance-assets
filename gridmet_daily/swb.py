@@ -7,8 +7,8 @@ import ee
 def daily_ke(
         et_reference,
         precipitation,
-        field_capacity='projects/eeflux/soils/gsmsoil_mu_a_fc_10cm_albers_100',
-        wilting_point='projects/eeflux/soils/gsmsoil_mu_a_wp_10cm_albers_100',
+        field_capacity='projects/openet/assets/soil/ancillary/gsmsoil_mu_a_fc_10cm_albers_100',
+        wilting_point='projects/openet/assets/soil/ancillary/gsmsoil_mu_a_wp_10cm_albers_100',
         ke_max=1.2,
         resample_method=None,
         et_reference_band=None,
@@ -18,7 +18,7 @@ def daily_ke(
         # field_capacity_band=None,
         # wilting_point_band=None,
         # **kwargs
-        ):
+):
     """Compute daily Ke values by simulating evaporable zone water balance
 
     Parameters
@@ -29,10 +29,10 @@ def daily_ke(
         Collection of daily precipitation images.
     field_capacity : ee.Image, str, float
         Soil field capacity.  Values should be in the range [0, 100].
-        The default is the EEFLUX/EEMETRIC asset.
+        The default is the OpenET field capacity asset.
     wilting_point : ee.Image, str, float
         Soil permanent wilting point.  Values should be in the range [0, 100].
-        The default is the EEFLUX/EEMETRIC asset.
+        The default is the OpenET wilting point asset.
     ke_max : float, optional
         Maximum Ke, 1.2 for a grass reference and 1.0 for an alfalfa reference.
         The default is 1.2.

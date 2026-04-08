@@ -1,15 +1,5 @@
 # GRIDMET Daily Soil Water Balance Ke Assets
 
-
-
-### Set the project ID
-
-Before deploying or calling the cloud functions, the "project" can be set once with the following call, or passed to each gcloud call.
-
-```
-gcloud config set project openet
-```
-
 ### Deploying the cloud function
 
 ```

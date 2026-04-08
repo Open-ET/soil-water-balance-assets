@@ -9,7 +9,7 @@ import time
 import ee
 from flask import abort, Response
 
-# import openet.core.utils as utils
+import openet.core.utils as utils
 from swb import daily_ke
 # from openet.core.swb import daily_ke
 # from openet.sims.interpolate import daily_ke
@@ -30,7 +30,7 @@ ETO_SOURCE_BAND_NAME = 'eto'
 PPT_SOURCE_COLL_ID = 'IDAHO_EPSCOR/GRIDMET'
 PPT_SOURCE_BAND_NAME = 'pr'
 START_DAY_OFFSET = 90
-END_DAY_OFFSET = 3
+END_DAY_OFFSET = 4
 TODAY_DT = datetime.today()
 # TODAY_DT = datetime.now(timezone=timezone.utc)
 
@@ -60,7 +60,9 @@ if 'FUNCTION_REGION' in os.environ:
     credentials, project_id = google.auth.default(
         default_scopes=['https://www.googleapis.com/auth/earthengine']
     )
-    ee.Initialize(credentials)
+    ee.Initialize(
+        credentials, project=project_id, opt_url='https://earthengine-highvolume.googleapis.com'
+    )
 else:
     ee.Initialize()
 
@@ -69,8 +71,7 @@ def gridmet_daily_soil_ke_asset_export(
         tgt_dt,
         spinup_days=24,
         overwrite_flag=False,
-        reverse_flag=False
-        ):
+):
     """
 
     Parameters
@@ -79,8 +80,6 @@ def gridmet_daily_soil_ke_asset_export(
     spinup_days : int, optional
     overwrite_flag : bool, optional
         If True, overwrite existing assets (the default is False).
-    reverse_flag : bool, optional
-        If True, process dates in reverse order (the default is False).
 
     Returns
     -------
@@ -90,28 +89,11 @@ def gridmet_daily_soil_ke_asset_export(
     # response = f'GRIDMET Daily Soil Water Balance Ke - {tgt_dt.strftime("%Y-%m-%d")}'
 
     asset_dt_fmt = '%Y%m%d'
-    # export_id = '{}_{}'.format(
-    #     ASSET_COLL_ID.replace('projects/openet/', '').replace('/', '_'),
-    #     tgt_dt.strftime(asset_dt_fmt)
-    # )
     export_id = f'gridmet_daily_ke_{tgt_dt.strftime(asset_dt_fmt)}'
     asset_id = f'{ASSET_COLL_ID}/{tgt_dt.strftime(asset_dt_fmt)}'
 
     meteo_resample = 'bicubic'
     ke_max = 1.2
-
-    # # Using the EEFlux soil assets
-    # fc_id = 'projects/eeflux/soils/gsmsoil_mu_a_fc_10cm_albers_100'
-    # wp_id = 'projects/eeflux/soils/gsmsoil_mu_a_wp_10cm_albers_100'
-    # field_capacity = ee.Image(fc_id).rename('fc')
-    # wilting_point = ee.Image(wp_id).rename('wp')
-    # # Mask out the nodata ocean pixels
-    # field_capacity = field_capacity.updateMask(field_capacity.gt(-1))
-    # wilting_point = wilting_point.updateMask(wilting_point.gt(-1))
-    # # # Setting the mask value to 0 instead of -1
-    # # #   will mask out all the inland water pixels and some land pixels
-    # # field_capacity = field_capacity.updateMask(field_capacity.gt(0))
-    # # wilting_point = wilting_point.updateMask(wilting_point.gt(0))
 
     # The OpenET version have the oceans masked
     fc_id = 'projects/openet/assets/soil/ancillary/gsmsoil_mu_a_fc_10cm_albers_100'
@@ -122,7 +104,7 @@ def gridmet_daily_soil_ke_asset_export(
     geo_300m = [300, 0, -2356063.593079361, 0, -300, 1565755.9951210637]
     shape_300m = [15381, 9562]
     geo_100m = [100, 0, -2356063.593079361, 0, -100, 1565755.9951210637]
-    shape_100m = [46143, 28955]
+    # shape_100m = [46143, 28955]
     crs = (
         'PROJCS["USA_Contiguous_Albers_Equal_Area_Conic",'
         'GEOGCS["NAD83",DATUM["North_American_Datum_1983",'
@@ -260,78 +242,6 @@ def gridmet_daily_soil_ke_asset_export(
 
     return f'{export_id} - {task.id}\n'
 
-    #### DEADBEEF - Code to test various output projections
-    # if crs == 'albers':
-    #     # Default soils data projection
-    #     # image_info = ee.Image('projects/eeflux/soils/gsmsoil_mu_a_fc_10cm_albers_100')\
-    #     #     .projection().getInfo()
-    #     if cellsize == 100:
-    #         transform = [100, 0, -2356063.593079361, 0, -100, 1565755.9951210637]
-    #         dimensions = [46143, 28955]
-    #     elif cellsize == 300:
-    #         transform = [300, 0, -2356063.593079361, 0, -300, 1565755.9951210637]
-    #         dimensions = [15381, 9562]
-    #     else:
-    #         raise ValueError('unsupported cellsize')
-    #
-    #     soil_transform = [100, 0, -2356063.593079361, 0, -100, 1565755.9951210637]
-    #     crs = (
-    #         'PROJCS["USA_Contiguous_Albers_Equal_Area_Conic",'
-    #         'GEOGCS["NAD83",DATUM["North_American_Datum_1983",'
-    #         'SPHEROID["GRS 1980", 6378137.0, 298.2572221010002,'
-    #         'AUTHORITY["EPSG","7019"]],AUTHORITY["EPSG","6269"]],'
-    #         'PRIMEM["Greenwich", 0.0],UNIT["degree", 0.017453292519943295],'
-    #         'AXIS["Longitude", EAST],AXIS["Latitude", NORTH],'
-    #         'AUTHORITY["EPSG","4269"]],PROJECTION["Albers_Conic_Equal_Area"],'
-    #         'PARAMETER["central_meridian", -96.0],'
-    #         'PARAMETER["latitude_of_origin", 37.5],'
-    #         'PARAMETER["standard_parallel_1", 29.5],'
-    #         'PARAMETER["false_easting", 0.0],PARAMETER["false_northing", 0.0],'
-    #         'PARAMETER["standard_parallel_2", 45.5],'
-    #         'UNIT["m", 1.0],AXIS["x", EAST],AXIS["y", NORTH]]'
-    #     )
-    # # elif crs == 'albers84'
-    # #     # NLCD Projection but at 300m
-    # #     transform = [300, 0, -2493045, 0, -300, 3310005]
-    # #     dimensions = [16119, 10443]
-    # #     # transform = [100, 0, -2493045, 0, -100, 3310005]
-    # #     # dimensions = [, ]
-    # #     # transform = [30, 0, -2493045, 0, -30, 3310005]
-    # #     # dimensions = [161190, 104424]
-    # #     crs = (
-    # #         'PROJCS["Albers Conical Equal Area",GEOGCS["WGS 84",DATUM["WGS_1984",'
-    # #         'SPHEROID["WGS 84", 6378137.0, 298.257223563, AUTHORITY["EPSG","7030"]],'
-    # #         'AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich", 0.0],'
-    # #         'UNIT["degree", 0.017453292519943295],'
-    # #         'AXIS["Longitude", EAST],AXIS["Latitude", NORTH],'
-    # #         'AUTHORITY["EPSG","4326"]],PROJECTION["Albers_Conic_Equal_Area"],'
-    # #         'PARAMETER["central_meridian", -96.0],'
-    # #         'PARAMETER["latitude_of_origin", 23.0],'
-    # #         'PARAMETER["standard_parallel_1", 29.5],'
-    # #         'PARAMETER["false_easting", 0.0],'
-    # #         'PARAMETER["false_northing", 0.0],'
-    # #         'PARAMETER["standard_parallel_2", 45.5],'
-    # #         'UNIT["m", 1.0],AXIS["x", EAST],AXIS["y", NORTH]]'
-    # #     )
-    # elif crs == '4326':
-    #     crs = 'EPSG:4326'
-    #     extent = [-125.0, 25.0, -65.0, 49.5]
-    #     # 0.005  (1/200) would be 555m at the equator, ~340m at 40deg
-    #     # 0.004  (1/250) would be 444m at the equator, ~255m at 40deg
-    #     # 0.0025 (1/400) would be 278m at the equator, ~212m at 40deg
-    #     # 0.002  (1/500) would be 222m at the equator, ~170m at 40deg
-    #     # 0.001 (1/1000) would be 111m at the equator,  ~85m at 40deg
-    #
-    #     transform = [cellsize, 0, extent[0], 0, -cellsize, extent[3]]
-    #     dimensions = [
-    #         int(math.ceil(abs(extent[2] - extent[0]) / transform[0])),
-    #         int(math.ceil(abs(extent[3] - extent[1]) / transform[0]))
-    #     ]
-    #     # print(dimensions)
-    #     # input('ENTER')
-    #
-    # ####
-
 
 def cron_scheduler(request):
     """Responds to any HTTP request.
@@ -353,16 +263,16 @@ def cron_scheduler(request):
     request_args = request.args
 
     # Default start and end date to None if not set
-    if request_json and 'start' in request_json:
+    if request_json and ('start' in request_json):
         start_date = request_json['start']
-    elif request_args and 'start' in request_args:
+    elif request_args and ('start' in request_args):
         start_date = request_args['start']
     else:
         start_date = None
 
-    if request_json and 'end' in request_json:
+    if request_json and ('end' in request_json):
         end_date = request_json['end']
-    elif request_args and 'end' in request_args:
+    elif request_args and ('end' in request_args):
         end_date = request_args['end']
     else:
         end_date = None
@@ -424,7 +334,7 @@ def gridmet_dates(start_dt, end_dt, overwrite_flag=False):
     # Figure out which asset dates need to be ingested
     # Start with a list of dates to check
     # logging.debug('\nBuilding Date List')
-    test_dt_list = list(date_range(start_dt, end_dt, skip_leap_days=False))
+    test_dt_list = list(utils.date_range(start_dt, end_dt, skip_leap_days=False))
     if not test_dt_list:
         logging.info('Empty date range')
         return []
@@ -436,11 +346,12 @@ def gridmet_dates(start_dt, end_dt, overwrite_flag=False):
     #   from running to done before the asset list is retrieved.
     task_id_list = [
         desc.replace('\nAsset ingestion: ', '')
-        for desc in get_ee_tasks(states=['RUNNING', 'READY']).keys()
+        for desc in utils.get_ee_tasks(states=['RUNNING', 'READY']).keys()
     ]
     task_dates = {
         datetime.strptime(m.group('date'), '%Y%m%d').strftime('%Y-%m-%d')
-        for task_id in task_id_list for m in [task_id_re.search(task_id)] if m
+        for task_id in task_id_list
+        for m in [task_id_re.search(task_id)] if m
     }
     # logging.debug(f'\nTask dates: {", ".join(sorted(task_dates))}')
 
@@ -456,10 +367,8 @@ def gridmet_dates(start_dt, end_dt, overwrite_flag=False):
     #     logging.info('\nMissing asset dates: {}'.format(', '.join(
     #         map(lambda x: x.strftime('%Y-%m-%d'), test_dt_list))))
 
-
     # Bump end date for filterDate() calls
     filter_end_dt = end_dt + timedelta(days=1)
-
 
     # Build date lists for each status type
     # Note these are YYYYMMDD date strings (without hyphens)
@@ -470,15 +379,15 @@ def gridmet_dates(start_dt, end_dt, overwrite_flag=False):
             ee.ImageCollection(ETO_SOURCE_COLL_ID)
             .filterDate(start_dt.strftime('%Y-%m-%d'), filter_end_dt.strftime('%Y-%m-%d'))
         )
-        src_perm_dates = get_info(
+        src_perm_dates = utils.get_info(
             src_date_coll.filterMetadata('status', 'equals', 'permanent')
             .aggregate_array('system:index')
         )
-        src_prov_dates = get_info(
+        src_prov_dates = utils.get_info(
             src_date_coll.filterMetadata('status', 'equals', 'provisional')
             .aggregate_array('system:index')
         )
-        src_early_dates = get_info(
+        src_early_dates = utils.get_info(
             src_date_coll.filterMetadata('status', 'equals', 'early')
             .aggregate_array('system:index')
         )
@@ -497,15 +406,15 @@ def gridmet_dates(start_dt, end_dt, overwrite_flag=False):
             ee.ImageCollection(ASSET_COLL_ID)
             .filterDate(start_dt.strftime('%Y-%m-%d'), filter_end_dt.strftime('%Y-%m-%d'))
         )
-        tgt_perm_dates = get_info(
+        tgt_perm_dates = utils.get_info(
             tgt_date_coll.filterMetadata('status', 'equals', 'permanent')
             .aggregate_array('system:index')
         )
-        tgt_prov_dates = get_info(
+        tgt_prov_dates = utils.get_info(
             tgt_date_coll.filterMetadata('status', 'equals', 'provisional')
             .aggregate_array('system:index')
         )
-        tgt_early_dates = get_info(
+        tgt_early_dates = utils.get_info(
             tgt_date_coll.filterMetadata('status', 'equals', 'early')
             .aggregate_array('system:index')
         )
@@ -525,147 +434,31 @@ def gridmet_dates(start_dt, end_dt, overwrite_flag=False):
         logging.debug(f'{test_date}')
         if test_date not in src_dates:
             logging.debug('  No source image available, skipping')
-            # response += '  No source image available, skipping\n'
             continue
         elif overwrite_flag and (test_date in tgt_perm_dates):
             logging.debug('  Overwriting existing permanent target image')
-            # CGM Delete call will be made inside main function
-            # ee.data.deleteAsset(target_img_id)
         elif overwrite_flag and (test_date in tgt_prov_dates):
             logging.debug('  Overwriting existing provisional target image')
-            # ee.data.deleteAsset(target_img_id)
         elif test_date in tgt_perm_dates:
             logging.debug('  Permanent target already exists, skipping')
-            # response += '  Permanent target already exists, skipping\n'
             continue
-        elif test_date in src_dates and test_date not in tgt_dates:
+        elif (test_date in src_dates) and (test_date not in tgt_dates):
             logging.debug('  New image')
-            # response += '  New image\n'
-        elif (test_date in src_perm_dates and
-                  (test_date in tgt_prov_dates or test_date in tgt_early_dates)):
+        elif ((test_date in src_perm_dates) and
+                  ((test_date in tgt_prov_dates) or (test_date in tgt_early_dates))):
             logging.debug('  New permanent image, overwriting')
-            # response += '  New permanent image, overwriting\n'
-            # CGM Delete call will be made inside main function
-            # ee.data.deleteAsset(target_img_id)
-        elif test_date in src_prov_dates and test_date in tgt_early_dates:
+        elif (test_date in src_prov_dates) and (test_date in tgt_early_dates):
             logging.debug('  New provisional image, overwriting')
-            # response += '  New provisional image, overwriting\n'
-            # ee.data.deleteAsset(target_img_id)
-        elif test_date in src_early_dates:
-            logging.debug('  Early image, overwriting')
-            # response += '  Early image, overwriting\n'
-            # ee.data.deleteAsset(target_img_id)
+        # CGM - Uncomment to update all early images each time function is run
+        # elif test_date in src_early_dates:
+        #     logging.debug('  Early image, overwriting')
         else:
             logging.debug('  No updated image, skipping')
-            # response += '  No updated image, skipping\n'
             continue
 
         tgt_dt_list.append(test_dt)
 
     return tgt_dt_list
-
-
-def date_range(start_dt, end_dt, days=1, skip_leap_days=False):
-    """Generate dates within a range (inclusive)
-
-    Parameters
-    ----------
-    start_dt : datetime
-        Start date.
-    end_dt : datetime
-        End date.
-    days : int, optional
-        Step size (the default is 1).
-    skip_leap_days : bool, optional
-        If True, skip leap days while incrementing (the default is True).
-
-    Yields
-    ------
-    datetime
-
-    """
-    import copy
-    curr_dt = copy.copy(start_dt)
-    while curr_dt <= end_dt:
-        if not skip_leap_days or curr_dt.month != 2 or curr_dt.day != 29:
-            yield curr_dt
-        curr_dt += timedelta(days=days)
-        
-
-def get_ee_tasks(states=['RUNNING', 'READY'], verbose=False, retries=6):
-    """Return current active tasks
-
-    Parameters
-    ----------
-    states : list, optional
-        List of task states to check (the default is ['RUNNING', 'READY']).
-    verbose : bool, optional
-        This parameter is deprecated and is no longer being used.
-        To get verbose logging of the active tasks use utils.print_ee_tasks().
-    retries : int, optional
-        The number of times to retry getting the task list if there is an error.
-
-    Returns
-    -------
-    dict : task descriptions (key) and full task info dictionary (value)
-
-    """
-    logging.debug('\nRequesting Task List')
-    task_list = None
-    for i in range(1, retries):
-        try:
-            # TODO: getTaskList() is deprecated, switch to listOperations()
-            task_list = ee.data.getTaskList()
-            # task_list = ee.data.listOperations()
-            break
-        except Exception as e:
-            logging.warning(f'  Error getting task list, retrying ({i}/{retries})\n  {e}')
-            time.sleep(i ** 3)
-    if task_list is None:
-        raise Exception('\nUnable to retrieve task list, exiting')
-
-    task_list = sorted(
-        [task for task in task_list if task['state'] in states],
-        key=lambda t: (t['state'], t['description'], t['id'])
-    )
-    # task_list = sorted([
-    #     [t['state'], t['description'], t['id']] for t in task_list
-    #     if t['state'] in states
-    # ])
-
-    # Convert the task list to a dictionary with the task name as the key
-    return {task['description']: task for task in task_list}
-
-
-def get_info(ee_obj, max_retries=4):
-    """Make an exponential back off getInfo call on an Earth Engine object"""
-    # output = ee_obj.getInfo()
-    output = None
-    for i in range(1, max_retries):
-        try:
-            output = ee_obj.getInfo()
-        except ee.ee_exception.EEException as e:
-            if ('Earth Engine memory capacity exceeded' in str(e) or
-                    'Earth Engine capacity exceeded' in str(e) or
-                    'Too many concurrent aggregations' in str(e) or
-                    'Computation timed out.' in str(e)):
-                # TODO: Maybe add 'Connection reset by peer'
-                logging.info(f'    Resending query ({i}/{max_retries})')
-                logging.info(f'    {e}')
-            else:
-                # TODO: What should happen for unhandled EE exceptions?
-                logging.info('    Unhandled Earth Engine exception')
-                logging.info(f'    {e}')
-        except Exception as e:
-            logging.info(f'    Resending query ({i}/{max_retries})')
-            logging.debug(f'    {e}')
-
-        if output:
-            break
-        else:
-            time.sleep(i ** 3)
-
-    return output
 
 
 # CGM - This is a modified copy of openet.utils.delay_task()
@@ -716,7 +509,7 @@ def delay_task(ready_task_count, delay_time=0, max_ready=3000):
         time.sleep(delay_time)
 
         while True:
-            ready_task_count = len(get_ee_tasks().keys())
+            ready_task_count = len(utils.get_ee_tasks().keys())
             logging.debug(f'  Ready tasks: {ready_task_count}')
             if ready_task_count >= max_ready:
                 logging.debug(f'  Pausing {delay_time} seconds')
@@ -728,56 +521,16 @@ def delay_task(ready_task_count, delay_time=0, max_ready=3000):
     return ready_task_count
 
 
-def arg_valid_date(input_date):
-    """Check that a date string is ISO format (YYYY-MM-DD)
-
-    This function is used to check the format of dates entered as command
-      line arguments.
-    DEADBEEF - It would probably make more sense to have this function
-      parse the date using dateutil parser (http://labix.org/python-dateutil)
-      and return the ISO format string
-
-    Parameters
-    ----------
-    input_date : string
-
-    Returns
-    -------
-    datetime
-
-    Raises
-    ------
-    ArgParse ArgumentTypeError
-
-    """
-    try:
-        return datetime.strptime(input_date, "%Y-%m-%d")
-    except ValueError:
-        raise argparse.ArgumentTypeError(f'Not a valid date: "{input_date}"')
-
-
-def arg_valid_file(file_path):
-    """Argparse specific function for testing if file exists
-
-    Convert relative paths to absolute paths
-    """
-    if os.path.isfile(os.path.abspath(os.path.realpath(file_path))):
-        return os.path.abspath(os.path.realpath(file_path))
-        # return file_path
-    else:
-        raise argparse.ArgumentTypeError(f'{file_path} does not exist')
-
-
 def arg_parse():
     """"""
     parser = argparse.ArgumentParser(
         description='Export CONUS daily Ke assets',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument(
-        '--start', type=arg_valid_date, metavar='YYYY-MM-DD', default=None,
+        '--start', type=utils.arg_valid_date, metavar='YYYY-MM-DD', default=None,
         help='Start date')
     parser.add_argument(
-        '--end', type=arg_valid_date, metavar='YYYY-MM-DD', default=None,
+        '--end', type=utils.arg_valid_date, metavar='YYYY-MM-DD', default=None,
         help='End date (inclusive)')
     parser.add_argument(
         '--spinup', default=24, type=int,
@@ -789,7 +542,7 @@ def arg_parse():
         '--ready', default=100, type=int,
         help='Maximum number of queued READY tasks')
     parser.add_argument(
-        '--key', type=arg_valid_file, metavar='FILE',
+        '--key', type=utils.arg_valid_file, metavar='FILE',
         help='Earth Engine service account JSON key file')
     parser.add_argument(
         '--overwrite', default=False, action='store_true',
@@ -810,7 +563,6 @@ if __name__ == '__main__':
     args = arg_parse()
     logging.basicConfig(level=args.loglevel, format='%(message)s')
 
-    # if args.key and 'FUNCTION_REGION' not in os.environ:
     if args.key:
         logging.info(f'\nInitializing GEE using user key file: {args.key}')
         try:
@@ -821,7 +573,7 @@ if __name__ == '__main__':
         logging.info('\nInitializing Earth Engine using user credentials')
         ee.Initialize()
 
-    ready_tasks = len(get_ee_tasks().keys())
+    ready_tasks = len(utils.get_ee_tasks().keys())
 
     ingest_dt_list = gridmet_dates(args.start, args.end, overwrite_flag=args.overwrite)
 
