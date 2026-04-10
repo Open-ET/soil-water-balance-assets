@@ -1,6 +1,5 @@
 import argparse
 from datetime import datetime, timedelta, timezone
-# import logging
 import os
 import pprint
 import re
@@ -31,8 +30,7 @@ PPT_SOURCE_COLL_ID = 'IDAHO_EPSCOR/GRIDMET'
 PPT_SOURCE_BAND_NAME = 'pr'
 START_DAY_OFFSET = 90
 END_DAY_OFFSET = 4
-TODAY_DT = datetime.today()
-# TODAY_DT = datetime.now(timezone=timezone.utc)
+TODAY_DT = datetime.now(timezone.utc)
 
 if 'FUNCTION_REGION' in os.environ:
     # Logging is not working correctly in cloud functions for Python 3.8+
@@ -63,8 +61,6 @@ if 'FUNCTION_REGION' in os.environ:
     ee.Initialize(
         credentials, project=project_id, opt_url='https://earthengine-highvolume.googleapis.com'
     )
-else:
-    ee.Initialize()
 
 
 def gridmet_daily_soil_ke_asset_export(
@@ -121,16 +117,20 @@ def gridmet_daily_soil_ke_asset_export(
         'UNIT["m", 1.0],AXIS["x", EAST],AXIS["y", NORTH]]'
     )
 
-    if ee.data.getInfo(asset_id):
-        if overwrite_flag:
-            try:
-                ee.data.deleteAsset(asset_id)
-            except Exception as e:
-                return f'{export_id} - An error occurred while trying to '\
-                       f'delete the existing asset, skipping\n{e}\n'
-        else:
-            return f'{export_id} - The asset already exists and overwrite '\
-                   f'is False, skipping\n'
+    if not overwrite_flag and ee.data.getInfo(asset_id):
+        logging.info(f'The asset already exists and overwrite is False')
+        return f'{export_name} - The asset already exists and overwrite is False, skipping\n'
+    # DEADBEEF - Switching to setting overwrite flag in toAsset call below
+    # if ee.data.getInfo(asset_id):
+    #     if overwrite_flag:
+    #         try:
+    #             ee.data.deleteAsset(asset_id)
+    #         except Exception as e:
+    #             return f'{export_id} - An error occurred while trying to '\
+    #                    f'delete the existing asset, skipping\n{e}\n'
+    #     else:
+    #         return f'{export_id} - The asset already exists and overwrite '\
+    #                f'is False, skipping\n'
 
     ke_start_dt = tgt_dt - timedelta(days=spinup_days)
     ke_end_dt = tgt_dt + timedelta(days=1)
@@ -227,7 +227,7 @@ def gridmet_daily_soil_ke_asset_export(
             crs=crs,
             crsTransform=f'[{",".join(map(str, geo_300m))}]',
             maxPixels=int(1E10),
-            # pyramidingPolicy='mean',
+            overwrite=overwrite_flag,
         )
     except Exception as e:
         logging.exception(e)
@@ -324,7 +324,23 @@ def cron_scheduler(request):
 
 
 def gridmet_dates(start_dt, end_dt, overwrite_flag=False):
-    """"""
+    """Generate list of dates to process
+
+    Parameters
+    ----------
+    start_dt : datetime
+        Start date
+    end_dt : datetime
+        End date (inclusive)
+    overwrite_flag : bool, optional
+        If True, overwrite existing assets (the default is False)
+
+    Returns
+    -------
+    List of datetimes
+
+    """
+
     logging.debug('\nBuilding GRIDMET date list')
     logging.debug(f'  {start_dt.strftime("%Y-%m-%d")}')
     logging.debug(f'  {end_dt.strftime("%Y-%m-%d")}')
@@ -427,6 +443,7 @@ def gridmet_dates(start_dt, end_dt, overwrite_flag=False):
     # logging.debug(tgt_prov_dates)
     # logging.debug('Target Early')
     # logging.debug(tgt_early_dates)
+    # logging.debug('')
 
     tgt_dt_list = []
     for test_dt in test_dt_list:
@@ -527,10 +544,14 @@ def arg_parse():
         description='Export CONUS daily Ke assets',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument(
-        '--start', type=utils.arg_valid_date, metavar='YYYY-MM-DD', default=None,
+        '--start', type=utils.arg_valid_date, metavar='YYYY-MM-DD',
+        default=(datetime(TODAY_DT.year, TODAY_DT.month, TODAY_DT.day) -
+                 timedelta(days=START_DAY_OFFSET)).strftime('%Y-%m-%d'),
         help='Start date')
     parser.add_argument(
-        '--end', type=utils.arg_valid_date, metavar='YYYY-MM-DD', default=None,
+        '--end', type=utils.arg_valid_date, metavar='YYYY-MM-DD',
+        default=(datetime(TODAY_DT.year, TODAY_DT.month, TODAY_DT.day) -
+                 timedelta(days=END_DAY_OFFSET)).strftime('%Y-%m-%d'),
         help='End date (inclusive)')
     parser.add_argument(
         '--spinup', default=24, type=int,
@@ -547,6 +568,9 @@ def arg_parse():
     parser.add_argument(
         '--overwrite', default=False, action='store_true',
         help='Force overwrite of existing files')
+    parser.add_argument(
+        '--project', default=None,
+        help='Google cloud project ID to use for GEE authentication')
     parser.add_argument(
         '--reverse', default=False, action='store_true',
         help='Process WRS2 tiles in reverse order')
@@ -569,6 +593,10 @@ if __name__ == '__main__':
             ee.Initialize(ee.ServiceAccountCredentials('_', key_file=args.key))
         except ee.ee_exception.EEException:
             raise Exception('Unable to initialize GEE using user key file')
+    elif args.project:
+        logging.info(f'\nInitializing Earth Engine using project credentials'
+                     f'\n  Project ID: {args.project}')
+        ee.Initialize(project=args.project)
     else:
         logging.info('\nInitializing Earth Engine using user credentials')
         ee.Initialize()
