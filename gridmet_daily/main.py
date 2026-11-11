@@ -243,20 +243,9 @@ def gridmet_daily_soil_ke_asset_export(
     return f'{export_id} - {task.id}\n'
 
 
-def cron_scheduler(request):
-    """Responds to any HTTP request.
-
-    Parameters
-    ----------
-    request (flask.Request): HTTP request object.
-
-    Returns
-    -------
-    The response text or any set of values that can be turned into a
-    Response object using
-    `make_response <http://flask.pocoo.org/docs/1.0/api/#flask.Flask.make_response>`.
-
-    """
+def update(request):
+    """Parse JSON/request arguments and queue ingest tasks for a date range"""
+    logging.info('Generate Daily Bias Corrected GRIDMET Reference ET Images')
     response = 'Generate Daily Bias Corrected GRIDMET Reference ET Images\n'
 
     request_json = request.get_json(silent=True)
@@ -345,7 +334,7 @@ def gridmet_dates(start_dt, end_dt, overwrite_flag=False):
     logging.debug(f'  {start_dt.strftime("%Y-%m-%d")}')
     logging.debug(f'  {end_dt.strftime("%Y-%m-%d")}')
 
-    task_id_re = re.compile('gridmet_daily_ke_(?P<date>\d{8})')
+    task_id_re = re.compile('gridmet_daily_ke_(?P<date>\\d{8})')
 
     # Figure out which asset dates need to be ingested
     # Start with a list of dates to check
@@ -623,5 +612,5 @@ if __name__ == '__main__':
     #     data['start'] = args.start.strftime("%Y-%m-%d")
     #     data['end'] = args.end.strftime("%Y-%m-%d")
     # req = Mock(get_json=Mock(return_value=data), args=data)
-    # response = cron_scheduler(req)
+    # response = update(req)
     # print(response)
