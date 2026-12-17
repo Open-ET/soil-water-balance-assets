@@ -3,7 +3,7 @@
 ### Deploying the cloud function
 
 ```
-gcloud functions deploy gridmet-swb-ke-daily-v1 --project openet --no-gen2 --runtime python312 --region us-central1 --entry-point update --trigger-http --allow-unauthenticated --memory 512 --timeout 300 --service-account="openet-assets-queue@openet.iam.gserviceaccount.com" --max-instances 1 --set-env-vars FUNCTION_REGION=us-central1
+gcloud functions deploy gridmet-swb-ke-daily-v1 --project openet --no-gen2 --runtime python312 --region us-central1 --entry-point update --trigger-http --allow-unauthenticated --memory 1024 --timeout 300 --service-account="openet-assets-queue@openet.iam.gserviceaccount.com" --max-instances 1 --set-env-vars FUNCTION_REGION=us-central1
 ```
 
 ### Calling the cloud function
@@ -19,5 +19,5 @@ gcloud functions call gridmet-swb-ke-daily-v1 --project openet --data '{"start":
 ### Scheduling the job
 
 ```
-gcloud scheduler jobs update http gridmet-swb-ke-daily-v1 --schedule "2 13 * * *" --uri "https://us-central1-openet.cloudfunctions.net/gridmet-swb-ke-daily-v1" --description "Update Daily GRIDMET SWB Ke" --http-method POST --time-zone "UTC" --project openet --location us-central1 --max-retry-attempts 3 --attempt-deadline 300s --min-backoff=20s
+gcloud scheduler jobs update http gridmet-swb-ke-daily-v1 --schedule "35 18 * * *" --uri "https://us-central1-openet.cloudfunctions.net/gridmet-swb-ke-daily-v1" --description "Update Daily GRIDMET SWB Ke" --http-method POST --time-zone "UTC" --project openet --location us-central1 --max-retry-attempts 3 --attempt-deadline 300s --min-backoff=20s
 ```

@@ -58,9 +58,7 @@ if 'FUNCTION_REGION' in os.environ:
     credentials, project_id = google.auth.default(
         default_scopes=['https://www.googleapis.com/auth/earthengine']
     )
-    ee.Initialize(
-        credentials, project=project_id, opt_url='https://earthengine-highvolume.googleapis.com'
-    )
+    ee.Initialize(credentials, project=project_id)
 
 
 def gridmet_daily_soil_ke_asset_export(
@@ -555,11 +553,11 @@ def arg_parse():
         '--key', type=utils.arg_valid_file, metavar='FILE',
         help='Earth Engine service account JSON key file')
     parser.add_argument(
+        '--project', default=None, type=str,
+        help='Google cloud project ID to use for GEE authentication')
+    parser.add_argument(
         '--overwrite', default=False, action='store_true',
         help='Force overwrite of existing files')
-    parser.add_argument(
-        '--project', default=None,
-        help='Google cloud project ID to use for GEE authentication')
     parser.add_argument(
         '--reverse', default=False, action='store_true',
         help='Process WRS2 tiles in reverse order')
